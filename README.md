@@ -139,3 +139,4 @@ menyou-telegram-bot/
 ## License
 
 Private - for cafe owner use only.# redeploy trigger
+# force rebuild Sat Dec 12 18:48:51 +0330 2026
