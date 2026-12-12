@@ -99,5 +99,14 @@ def get_back_keyboard(callback_data: str) -> InlineKeyboardMarkup:
 
 def get_start_keyboard() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    builder.row(InlineKeyboardButton(text="🔄 شروع مجدد", callback_data="menu:main"))
+    builder.row(InlineKeyboardButton(text="🚀 شروع", callback_data="menu:start"))
+    return builder.as_markup()
+
+
+def get_main_menu_keyboard() -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.row(InlineKeyboardButton(text="📋 منو رو بیار", callback_data="menu:list"))
+    builder.row(InlineKeyboardButton(text="➕ آیتم جدید اضافه کن", callback_data="menu:add_item"))
+    builder.row(InlineKeyboardButton(text="🍯 آیتمای سیروپ دارو بیار", callback_data="menu:pricing"))
+    builder.row(InlineKeyboardButton(text="🖼 آرشیو عکسا", callback_data="menu:gallery"))
     return builder.as_markup()
