@@ -13,9 +13,9 @@ class AuthorizationMiddleware(BaseMiddleware):
         data: Dict[str, Any]
     ) -> Any:
         user_id = event.from_user.id
-        allowed_id = settings.allowed_telegram_user_id
-        print(f"AUTH DEBUG: user_id={user_id}, allowed_id={allowed_id}, match={user_id == allowed_id}")
-        if user_id != allowed_id:
+        allowed_ids = settings.allowed_telegram_user_ids
+        print(f"AUTH DEBUG: user_id={user_id}, allowed_ids={allowed_ids}, match={user_id in allowed_ids}")
+        if user_id not in allowed_ids:
             if isinstance(event, Message):
                 await event.answer("شما مجاز به استفاده از این ربات نیستید.")
             elif isinstance(event, CallbackQuery):
