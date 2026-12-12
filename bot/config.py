@@ -1,5 +1,6 @@
 from pydantic_settings import BaseSettings
 from typing import List
+from pydantic import field_validator
 
 
 class Settings(BaseSettings):
@@ -15,6 +16,15 @@ class Settings(BaseSettings):
     hamgit_branch: str = "main"
     hamgit_pricing_file: str = "src/components/CategorySection.tsx"
     hamgit_access_token: str = ""
+
+    @field_validator("allowed_telegram_user_ids", mode="before")
+    @classmethod
+    def parse_user_ids(cls, v):
+        if isinstance(v, str):
+            return [int(x.strip()) for x in v.split(",") if x.strip()]
+        if isinstance(v, list):
+            return [int(x) for x in v]
+        return []
 
     class Config:
         env_file = ".env"
