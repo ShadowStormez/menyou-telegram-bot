@@ -1,6 +1,6 @@
 import os
 import aiofiles
-from aiogram import Router, F
+from aiogram import Router, F, Bot
 from aiogram.types import CallbackQuery, Message, InlineKeyboardMarkup, InlineKeyboardButton, FSInputFile, InputMediaPhoto
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -39,6 +39,7 @@ class MenuStates(StatesGroup):
     selecting_image_for_item = State()
     confirming_image_upload = State()
     editing_pricing = State()
+    uploading_own_photo = State()
 
 
 @router.callback_query(F.data == "menu:main")
@@ -667,6 +668,61 @@ async def select_photo_for_item(callback: CallbackQuery, state: FSMContext) -> N
         )
     except Exception:
         pass  # Message not modified, ignore
+
+
+@router.callback_query(F.data.startswith("menu:upload_own:"))
+async def upload_own_photo(callback: CallbackQuery, state: FSMContext) -> None:
+    await callback.answer()
+    item_id = callback.data.split(":")[-1]
+    item = await api.get_item(item_id)
+    await state.update_data(upload_item_id=item_id)
+    await callback.message.edit_text(
+        rtl(f"📤 عکس را برای «{item['name']}» ارسال کنید (عکس یا فایل):"),
+        reply_markup=get_back_keyboard(f"menu:photo:{item_id}")
+    )
+    await state.set_state(MenuStates.uploading_own_photo)
+
+
+@router.message(MenuStates.uploading_own_photo, F.photo | F.document)
+async def process_own_photo(message: Message, state: FSMContext) -> None:
+    data = await state.get_data()
+    item_id = data.get("upload_item_id")
+    
+    if not item_id:
+        await message.answer(rtl("❌ خطا: آیتم یافت نشد. لطفا دوباره تلاش کنید."))
+        await state.clear()
+        return
+    
+    file_id = None
+    filename = None
+    
+    if message.photo:
+        file_id = message.photo[-1].file_id
+        filename = f"upload_{message.message_id}.jpg"
+    elif message.document and message.document.mime_type and message.document.mime_type.startswith("image/"):
+        file_id = message.document.file_id
+        filename = message.document.file_name or f"upload_{message.message_id}.jpg"
+    else:
+        await message.answer(rtl("❌ فقط عکس یا فایل تصویری مجاز است."))
+        return
+    
+    await message.answer(rtl("⏳ در حال آپلود عکس..."))
+    
+    try:
+        file_bytes = await message.bot.download(file_id)
+        document_id = await api.upload_image(file_bytes.read(), filename)
+        await api.update_item_image(item_id, document_id)
+        
+        await message.answer(
+            rtl("✅ عکس آپلود و ست شد."),
+            reply_markup=get_main_menu_keyboard()
+        )
+    except Exception as e:
+        await message.answer(
+            rtl(f"❌ خطا در آپلود: {e}"),
+            reply_markup=get_main_menu_keyboard()
+        )
+    await state.clear()
 
 
 @router.callback_query(F.data.startswith("menu:delete_photo:"))
