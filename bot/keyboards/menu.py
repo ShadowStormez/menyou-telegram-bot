@@ -99,21 +99,17 @@ def get_edit_field_keyboard(item: dict) -> InlineKeyboardMarkup:
 
 def get_confirm_keyboard(action: str, item_id: str) -> InlineKeyboardMarkup:
     # Use appropriate prefix based on action type to keep callback data under 64 bytes
-    if action in ("upload_image", "add", "pricing_save", "delete"):
+    if action in ("upload_image", "add", "delete"):
         # Use full prefix for these actions to match handler
-        # For pricing_save, item_id is actually the item_name (may contain spaces)
-        # Handler expects format: menu:confirm:pricing_save:{item_name} (no trailing colon)
-        if action == "pricing_save":
-            yes_prefix = "menu:confirm:pricing_save:"
-            no_prefix = "menu:cancel:pricing_save:"
-            # For pricing_save, item_id is actually the item_name, don't add trailing colon
-            yes_data = f"{yes_prefix}{item_id}"
-            no_data = f"{no_prefix}{item_id}"
-        else:
-            yes_prefix = f"menu:confirm:{action}:"
-            no_prefix = f"menu:cancel:{action}:"
-            yes_data = f"{yes_prefix}{item_id}"
-            no_data = f"{no_prefix}{item_id}"
+        yes_prefix = f"menu:confirm:{action}:"
+        no_prefix = f"menu:cancel:{action}:"
+        yes_data = f"{yes_prefix}{item_id}"
+        no_data = f"{no_prefix}{item_id}"
+    elif action.startswith("pricing_save:"):
+        # Handle pricing_save:item_name format
+        item_name = action.split(":", 1)[1]
+        yes_data = f"menu:confirm:pricing_save:{item_name}"
+        no_data = f"menu:cancel:pricing_save:{item_name}"
     else:
         # Use short prefix for edit actions (cef = confirm edit field, cnf = cancel edit field)
         short_action = FIELD_ALIASES.get(action, action[:10])

@@ -223,7 +223,9 @@ async def confirm_edit(callback: CallbackQuery, state: FSMContext) -> None:
     data = await state.get_data()
     new_value = data.get("new_value")
     if new_value is None:
-        await callback.message.edit_text(rtl("❌ خطا: مقدار جدید یافت نشد. لطفا دوباره تلاش کنید."))
+        # State lost - silently return to main menu instead of error
+        await callback.message.edit_text(rtl("❌ جلسه منقضی شده. لطفا دوباره تلاش کنید."),
+                                         reply_markup=get_main_menu_keyboard())
         await state.clear()
         return
     item = await api.get_item(item_id)
@@ -487,9 +489,17 @@ async def process_pricing_edit(message: Message, state: FSMContext) -> None:
 @router.callback_query(F.data.startswith("menu:confirm:pricing_save:"))
 async def confirm_pricing_save(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
-    item_name = callback.data.split(":")[-1]
+    # Format: menu:confirm:pricing_save:{item_name}
+    item_name = callback.data.split(":", 3)[-1]
     data = await state.get_data()
     pricing = data.get("pricing_data", {})
+    if not pricing:
+        await callback.message.edit_text(
+            rtl("❌ خطا: داده‌های قیمت یافت نشد. لطفا دوباره تلاش کنید."),
+            reply_markup=get_main_menu_keyboard()
+        )
+        await state.clear()
+        return
     try:
         await hamgit_pricing.update_pricing(pricing)
         await callback.message.edit_text(
