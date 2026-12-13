@@ -95,7 +95,7 @@ def get_edit_field_keyboard(item: dict) -> InlineKeyboardMarkup:
 
 def get_confirm_keyboard(action: str, item_id: str) -> InlineKeyboardMarkup:
     # Use appropriate prefix based on action type to keep callback data under 64 bytes
-    if action in ("upload_image", "add", "pricing_save"):
+    if action in ("upload_image", "add", "pricing_save", "delete"):
         # Use full prefix for these actions to match handler
         yes_prefix = f"menu:confirm:{action}:"
         no_prefix = f"menu:cancel:{action}:"
