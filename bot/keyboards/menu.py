@@ -61,33 +61,54 @@ def get_item_detail_keyboard(item_id: str, menu_id: str) -> InlineKeyboardMarkup
     builder = InlineKeyboardBuilder()
     builder.row(InlineKeyboardButton(text="✏️ تغییر اطلاعات", callback_data=f"menu:edit:{item_id}"))
     builder.row(InlineKeyboardButton(text="🖼 تغییر عکس", callback_data=f"menu:photo:{item_id}"))
-    builder.row(InlineKeyboardButton(text="🗑 حذف عکس", callback_data=f"menu:delete_photo:{item_id}"))
     builder.row(InlineKeyboardButton(text="🗑 حذف آیتم", callback_data=f"menu:delete:{item_id}"))
     builder.row(InlineKeyboardButton(text="🔙 برگرد عقب", callback_data=f"menu:category:{menu_id}"))
     return builder.as_markup()
 
 
+# Short field aliases to keep callback data under 64 bytes
+FIELD_ALIASES = {
+    "name": "n",
+    "description": "d",
+    "price": "p",
+    "price_70_30": "p70",
+    "price_100": "p100",
+}
+
+
 def get_edit_field_keyboard(item: dict) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    builder.row(InlineKeyboardButton(text="📝 اسم", callback_data=f"menu:edit_field:{item.get('_id', item.get('id'))}:name"))
-    builder.row(InlineKeyboardButton(text="📄 توضیحات", callback_data=f"menu:edit_field:{item.get('_id', item.get('id'))}:description"))
+    item_id = item.get('_id', item.get('id'))
+    builder.row(InlineKeyboardButton(text="📝 اسم", callback_data=f"menu:ef:{item_id}:n"))
+    builder.row(InlineKeyboardButton(text="📄 توضیحات", callback_data=f"menu:ef:{item_id}:d"))
     
     double_price = parse_double_price(item['price'])
     if double_price:
-        builder.row(InlineKeyboardButton(text="💰 قیمت ۷۰/۳۰", callback_data=f"menu:edit_field:{item.get('_id', item.get('id'))}:price_70_30"))
-        builder.row(InlineKeyboardButton(text="💰 قیمت ۱۰۰ عربیکا", callback_data=f"menu:edit_field:{item.get('_id', item.get('id'))}:price_100"))
+        builder.row(InlineKeyboardButton(text="💰 قیمت ۷۰/۳۰", callback_data=f"menu:ef:{item_id}:p70"))
+        builder.row(InlineKeyboardButton(text="💰 قیمت ۱۰۰ عربیکا", callback_data=f"menu:ef:{item_id}:p100"))
     else:
-        builder.row(InlineKeyboardButton(text="💰 قیمت", callback_data=f"menu:edit_field:{item.get('_id', item.get('id'))}:price"))
+        builder.row(InlineKeyboardButton(text="💰 قیمت", callback_data=f"menu:ef:{item_id}:p"))
     
-    builder.row(InlineKeyboardButton(text="🔙 برگرد عقب", callback_data=f"menu:item:{item.get('_id', item.get('id'))}"))
+    builder.row(InlineKeyboardButton(text="🔙 برگرد عقب", callback_data=f"menu:item:{item_id}"))
     return builder.as_markup()
 
 
 def get_confirm_keyboard(action: str, item_id: str) -> InlineKeyboardMarkup:
+    # Use appropriate prefix based on action type to keep callback data under 64 bytes
+    if action == "upload_image":
+        # Use full prefix for upload_image to match handler
+        yes_prefix = "menu:confirm:upload_image:"
+        no_prefix = "menu:cancel:upload_image:"
+    else:
+        # Use short prefix for edit actions
+        short_action = FIELD_ALIASES.get(action, action[:10])
+        yes_prefix = f"menu:cf:{short_action}:"
+        no_prefix = f"menu:cn:{short_action}:"
+    
     builder = InlineKeyboardBuilder()
     builder.row(
-        InlineKeyboardButton(text="✅ بله", callback_data=f"menu:confirm:{action}:{item_id}"),
-        InlineKeyboardButton(text="❌ خیر", callback_data=f"menu:cancel:{action}:{item_id}")
+        InlineKeyboardButton(text="✅ بله", callback_data=f"{yes_prefix}{item_id}"),
+        InlineKeyboardButton(text="❌ خیر", callback_data=f"{no_prefix}{item_id}")
     )
     return builder.as_markup()
 
@@ -100,7 +121,7 @@ def get_back_keyboard(callback_data: str) -> InlineKeyboardMarkup:
 
 def get_photo_management_keyboard(item_id: str, has_photo: bool = True) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    builder.row(InlineKeyboardButton(text="🖼 انتخاب از آرشیو", callback_data=f"menu:photo:{item_id}"))
+    builder.row(InlineKeyboardButton(text="🖼 انتخاب از آرشیو", callback_data=f"menu:gallery:{item_id}"))
     if has_photo:
         builder.row(InlineKeyboardButton(text="🗑 حذف عکس فعلی", callback_data=f"menu:delete_photo:{item_id}"))
     builder.row(InlineKeyboardButton(text="🔙 برگرد عقب", callback_data=f"menu:item:{item_id}"))

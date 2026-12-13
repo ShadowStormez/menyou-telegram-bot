@@ -134,10 +134,16 @@ async def edit_item(callback: CallbackQuery, state: FSMContext) -> None:
     await state.set_state(MenuStates.editing_field)
 
 
-@router.callback_query(F.data.startswith("menu:edit_field:"))
+@router.callback_query(F.data.startswith("menu:ef:"))
 async def edit_field(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
-    _, _, item_id, field = callback.data.split(":")
+    # Format: menu:ef:{item_id}:{field_alias}
+    parts = callback.data.split(":")
+    item_id = parts[2]
+    field_alias = parts[3]
+    # Reverse map alias to field name
+    field_map = {"n": "name", "d": "description", "p": "price", "p70": "price_70_30", "p100": "price_100"}
+    field = field_map.get(field_alias, field_alias)
     await state.update_data(editing_field=field, editing_item_id=item_id)
     field_prompts = {
         "name": "📝 اسم جدیدو وارد کن",
@@ -166,6 +172,8 @@ async def process_field_edit(message: Message, state: FSMContext) -> None:
         except ValueError:
             await message.answer("فقط عدد بفرست:")
             return
+    elif field == "description" and value == "-":
+        value = ""
 
     await state.update_data(new_value=value)
     field_names = {
@@ -194,17 +202,30 @@ async def process_field_edit(message: Message, state: FSMContext) -> None:
             f"جدید: {value}\n\n"
             f"تایید؟"
         ),
-        reply_markup=get_confirm_keyboard(f"edit_{field}", item_id)
+        reply_markup=get_confirm_keyboard(field, item_id)
     )
 
 
-@router.callback_query(F.data.startswith("menu:confirm:edit_"))
+@router.callback_query(F.data.startswith("menu:cf:"))
 async def confirm_edit(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
-    _, _, action, item_id = callback.data.split(":")
-    field = action.replace("edit_", "")
+    # Format: menu:cf:{short_action}:{item_id}
+    parts = callback.data.split(":")
+    if len(parts) < 4:
+        await callback.message.edit_text(rtl("❌ خطا: فرمت callback نادرست"))
+        await state.clear()
+        return
+    short_action = parts[2]
+    item_id = parts[3]
+    # Reverse map short action to field name
+    action_map = {"n": "name", "d": "description", "p": "price", "p70": "price_70_30", "p100": "price_100"}
+    field = action_map.get(short_action, short_action)
     data = await state.get_data()
-    new_value = data["new_value"]
+    new_value = data.get("new_value")
+    if new_value is None:
+        await callback.message.edit_text(rtl("❌ خطا: مقدار جدید یافت نشد. لطفا دوباره تلاش کنید."))
+        await state.clear()
+        return
     item = await api.get_item(item_id)
 
     if field in ("price_70_30", "price_100"):
@@ -227,10 +248,11 @@ async def confirm_edit(callback: CallbackQuery, state: FSMContext) -> None:
     await state.clear()
 
 
-@router.callback_query(F.data.startswith("menu:cancel:edit_"))
+@router.callback_query(F.data.startswith("menu:cn:"))
 async def cancel_edit(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
-    _, _, action, item_id = callback.data.split(":")
+    parts = callback.data.split(":")
+    item_id = parts[3]
     await callback.message.edit_text(
         rtl("❌ لغو شد."),
         reply_markup=get_main_menu_keyboard()
@@ -691,13 +713,18 @@ async def confirm_upload_image(callback: CallbackQuery, state: FSMContext) -> No
         document_id = await api.upload_image(file_bytes, filename)
         await api.update_item_image(item_id, document_id)
         
-        await callback.message.edit_caption(
-            caption=rtl("✅ عکس آپلود و ست شد."),
+        # Delete the photo message and send new message with main menu
+        try:
+            await callback.message.delete()
+        except Exception:
+            pass
+        await callback.message.answer(
+            rtl("✅ عکس آپلود و ست شد."),
             reply_markup=get_main_menu_keyboard()
         )
     except Exception as e:
-        await callback.message.edit_caption(
-            caption=rtl(f"❌ خطا: {e}"),
+        await callback.message.answer(
+            rtl(f"❌ خطا: {e}"),
             reply_markup=get_main_menu_keyboard()
         )
     await state.clear()
@@ -706,8 +733,12 @@ async def confirm_upload_image(callback: CallbackQuery, state: FSMContext) -> No
 @router.callback_query(F.data.startswith("menu:cancel:upload_image:"))
 async def cancel_upload_image(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
-    await callback.message.edit_caption(
-        caption=rtl("❌ لغو شد."),
+    try:
+        await callback.message.delete()
+    except Exception:
+        pass
+    await callback.message.answer(
+        rtl("❌ لغو شد."),
         reply_markup=get_main_menu_keyboard()
     )
     await state.clear()
