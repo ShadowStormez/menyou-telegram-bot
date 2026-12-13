@@ -582,13 +582,23 @@ async def select_photo_for_item(callback: CallbackQuery, state: FSMContext) -> N
     await callback.answer()
     item_id = callback.data.split(":")[-1]
     item = await api.get_item(item_id)
-    images = get_gallery_images()
-    await state.update_data(gallery_images=images, gallery_for_item=item_id, gallery_item=item)
+    has_photo = bool(item.get("logoIds") and item["logoIds"][0])
     await callback.message.edit_text(
-        rtl(f"🖼 عکس جدید «{item['name']}» رو انتخاب کن:"),
-        reply_markup=get_gallery_keyboard(images, page=0, for_item=item_id)
+        rtl(f"🖼 مدیریت عکس «{item['name']}»:"),
+        reply_markup=get_photo_management_keyboard(item_id, has_photo)
     )
-    await state.set_state(MenuStates.selecting_image_for_item)
+
+
+@router.callback_query(F.data.startswith("menu:delete_photo:"))
+async def delete_photo(callback: CallbackQuery, state: FSMContext) -> None:
+    await callback.answer()
+    item_id = callback.data.split(":")[-1]
+    await api.update_item_image(item_id, "")  # Empty string to delete
+    item = await api.get_item(item_id)
+    await callback.message.edit_text(
+        rtl("✅ عکس حذف شد."),
+        reply_markup=get_photo_management_keyboard(item_id, has_photo=False)
+    )
 
 
 @router.callback_query(F.data.startswith("menu:gallery:select:"))
@@ -635,12 +645,12 @@ async def confirm_upload_image(callback: CallbackQuery, state: FSMContext) -> No
         
         await callback.message.edit_caption(
             caption=rtl("✅ عکس آپلود و ست شد."),
-            reply_markup=get_back_keyboard(f"menu:item:{item_id}")
+            reply_markup=get_photo_management_keyboard(item_id, has_photo=True)
         )
     except Exception as e:
         await callback.message.edit_caption(
             caption=rtl(f"❌ خطا: {e}"),
-            reply_markup=get_back_keyboard(f"menu:item:{item_id}")
+            reply_markup=get_photo_management_keyboard(item_id, has_photo=True)
         )
     await state.clear()
 
@@ -652,6 +662,6 @@ async def cancel_upload_image(callback: CallbackQuery, state: FSMContext) -> Non
     item_id = data.get("gallery_for_item")
     await callback.message.edit_caption(
         caption=rtl("❌ لغو شد."),
-        reply_markup=get_back_keyboard(f"menu:item:{item_id}")
+        reply_markup=get_photo_management_keyboard(item_id, has_photo=True)
     )
     await state.clear()

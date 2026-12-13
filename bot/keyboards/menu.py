@@ -61,7 +61,8 @@ def get_item_detail_keyboard(item_id: str, menu_id: str) -> InlineKeyboardMarkup
     builder = InlineKeyboardBuilder()
     builder.row(InlineKeyboardButton(text="✏️ تغییر اطلاعات", callback_data=f"menu:edit:{item_id}"))
     builder.row(InlineKeyboardButton(text="🖼 تغییر عکس", callback_data=f"menu:photo:{item_id}"))
-    builder.row(InlineKeyboardButton(text="🗑 حذف", callback_data=f"menu:delete:{item_id}"))
+    builder.row(InlineKeyboardButton(text="🗑 حذف عکس", callback_data=f"menu:delete_photo:{item_id}"))
+    builder.row(InlineKeyboardButton(text="🗑 حذف آیتم", callback_data=f"menu:delete:{item_id}"))
     builder.row(InlineKeyboardButton(text="🔙 برگرد عقب", callback_data=f"menu:category:{menu_id}"))
     return builder.as_markup()
 
@@ -97,9 +98,12 @@ def get_back_keyboard(callback_data: str) -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
-def get_start_keyboard() -> InlineKeyboardMarkup:
+def get_photo_management_keyboard(item_id: str, has_photo: bool = True) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    builder.row(InlineKeyboardButton(text="🚀 شروع", callback_data="menu:start"))
+    builder.row(InlineKeyboardButton(text="🖼 انتخاب از آرشیو", callback_data=f"menu:photo:{item_id}"))
+    if has_photo:
+        builder.row(InlineKeyboardButton(text="🗑 حذف عکس فعلی", callback_data=f"menu:delete_photo:{item_id}"))
+    builder.row(InlineKeyboardButton(text="🔙 برگرد عقب", callback_data=f"menu:item:{item_id}"))
     return builder.as_markup()
 
 
