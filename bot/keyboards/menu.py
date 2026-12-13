@@ -97,18 +97,31 @@ def get_confirm_keyboard(action: str, item_id: str) -> InlineKeyboardMarkup:
     # Use appropriate prefix based on action type to keep callback data under 64 bytes
     if action in ("upload_image", "add", "pricing_save", "delete"):
         # Use full prefix for these actions to match handler
-        yes_prefix = f"menu:confirm:{action}:"
-        no_prefix = f"menu:cancel:{action}:"
+        # For pricing_save, item_id is actually the item_name (may contain spaces)
+        # Handler expects format: menu:confirm:pricing_save:{item_name} (no trailing colon)
+        if action == "pricing_save":
+            yes_prefix = "menu:confirm:pricing_save:"
+            no_prefix = "menu:cancel:pricing_save:"
+            # For pricing_save, item_id is the item_name, don't add trailing colon
+            yes_data = f"{yes_prefix}{item_id}"
+            no_data = f"{no_prefix}{item_id}"
+        else:
+            yes_prefix = f"menu:confirm:{action}:"
+            no_prefix = f"menu:cancel:{action}:"
+            yes_data = f"{yes_prefix}{item_id}"
+            no_data = f"{no_prefix}{item_id}"
     else:
         # Use short prefix for edit actions
         short_action = FIELD_ALIASES.get(action, action[:10])
         yes_prefix = f"menu:cf:{short_action}:"
         no_prefix = f"menu:cn:{short_action}:"
+        yes_data = f"{yes_prefix}{item_id}"
+        no_data = f"{no_prefix}{item_id}"
     
     builder = InlineKeyboardBuilder()
     builder.row(
-        InlineKeyboardButton(text="✅ بله", callback_data=f"{yes_prefix}{item_id}"),
-        InlineKeyboardButton(text="❌ خیر", callback_data=f"{no_prefix}{item_id}")
+        InlineKeyboardButton(text="✅ بله", callback_data=yes_data),
+        InlineKeyboardButton(text="❌ خیر", callback_data=no_data)
     )
     return builder.as_markup()
 
