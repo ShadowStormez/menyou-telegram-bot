@@ -558,11 +558,34 @@ async def view_gallery_image(callback: CallbackQuery, state: FSMContext) -> None
     filename = callback.data.split(":", 3)[-1]
     filepath = os.path.join(GALLERY_PATH, filename)
     if os.path.exists(filepath):
-        media = InputMediaPhoto(media=FSInputFile(filepath), caption=filename)
-        await callback.message.edit_media(
-            media=media,
-            reply_markup=get_back_keyboard("menu:gallery")
+        data = await state.get_data()
+        for_item = data.get("gallery_for_item")
+        # Send new photo message with back button to gallery
+        await callback.message.answer_photo(
+            FSInputFile(filepath),
+            caption=filename,
+            reply_markup=get_back_keyboard("menu:gallery_back")
         )
+
+
+@router.callback_query(F.data == "menu:gallery_back")
+async def gallery_back(callback: CallbackQuery, state: FSMContext) -> None:
+    await callback.answer()
+    data = await state.get_data()
+    for_item = data.get("gallery_for_item")
+    images = get_gallery_images()
+    await state.update_data(gallery_images=images, gallery_for_item=for_item)
+    if for_item:
+        await callback.message.edit_text(
+            rtl(f"🖼 آرشیو عکسا ({len(images)} عکس):"),
+            reply_markup=get_gallery_keyboard(images, page=0, for_item=for_item)
+        )
+    else:
+        await callback.message.edit_text(
+            rtl(f"🖼 آرشیو عکسا ({len(images)} عکس):"),
+            reply_markup=get_gallery_keyboard(images, page=0)
+        )
+    await state.set_state(MenuStates.browsing_gallery)
 
 
 @router.callback_query(F.data == "menu:gallery")
