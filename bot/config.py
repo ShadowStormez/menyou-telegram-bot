@@ -1,6 +1,7 @@
 from pydantic_settings import BaseSettings
 from typing import List
 from pydantic import Field
+import json
 
 
 class Settings(BaseSettings):
@@ -19,9 +20,18 @@ class Settings(BaseSettings):
 
     @property
     def allowed_user_ids(self) -> List[int]:
-        if not self.allowed_telegram_user_ids:
+        raw = self.allowed_telegram_user_ids
+        if not raw:
             return []
-        return [int(x.strip()) for x in self.allowed_telegram_user_ids.split(",") if x.strip()]
+        # Try JSON first (for complex env vars), then comma-separated
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, list):
+                return [int(x) for x in parsed]
+        except (json.JSONDecodeError, TypeError):
+            pass
+        # Fallback: comma-separated string
+        return [int(x.strip()) for x in raw.split(",") if x.strip()]
 
     class Config:
         env_file = ".env"
