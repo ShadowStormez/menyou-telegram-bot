@@ -1,11 +1,11 @@
 from pydantic_settings import BaseSettings
 from typing import List
-from pydantic import field_validator
+from pydantic import Field
 
 
 class Settings(BaseSettings):
     telegram_bot_token: str
-    allowed_telegram_user_ids: List[int] = []
+    allowed_telegram_user_ids: str = Field(default="", alias="ALLOWED_TELEGRAM_USER_IDS")
 
     menyou_api_base_url: str = "https://menyou-svc-gw.darkube.ir/api/v1"
     menyou_restaurant_id: str = "c7f3a9e2-1b4d-4f8e-9a6c-7d2e3b9f1c84"
@@ -17,19 +17,17 @@ class Settings(BaseSettings):
     hamgit_pricing_file: str = "src/components/CategorySection.tsx"
     hamgit_access_token: str = ""
 
-    @field_validator("allowed_telegram_user_ids", mode="before")
-    @classmethod
-    def parse_user_ids(cls, v):
-        if isinstance(v, str):
-            return [int(x.strip()) for x in v.split(",") if x.strip()]
-        if isinstance(v, list):
-            return [int(x) for x in v]
-        return []
+    @property
+    def allowed_user_ids(self) -> List[int]:
+        if not self.allowed_telegram_user_ids:
+            return []
+        return [int(x.strip()) for x in self.allowed_telegram_user_ids.split(",") if x.strip()]
 
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"
         case_sensitive = False
+        populate_by_name = True
 
 
 settings = Settings()

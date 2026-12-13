@@ -13,7 +13,7 @@ class AuthorizationMiddleware(BaseMiddleware):
         data: Dict[str, Any]
     ) -> Any:
         user_id = event.from_user.id
-        allowed_ids = settings.allowed_telegram_user_ids
+        allowed_ids = settings.allowed_user_ids
         print(f"AUTH DEBUG: user_id={user_id}, allowed_ids={allowed_ids}, match={user_id in allowed_ids}")
         if user_id not in allowed_ids:
             if isinstance(event, Message):
