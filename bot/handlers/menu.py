@@ -221,7 +221,7 @@ async def confirm_edit(callback: CallbackQuery, state: FSMContext) -> None:
 
     await callback.message.edit_text(
         rtl("✅ تموم شد."),
-        reply_markup=get_back_keyboard(f"menu:item:{item_id}")
+        reply_markup=get_main_menu_keyboard()
     )
     await state.clear()
 
@@ -232,7 +232,7 @@ async def cancel_edit(callback: CallbackQuery, state: FSMContext) -> None:
     _, _, action, item_id = callback.data.split(":")
     await callback.message.edit_text(
         rtl("❌ لغو شد."),
-        reply_markup=get_back_keyboard(f"menu:item:{item_id}")
+        reply_markup=get_main_menu_keyboard()
     )
     await state.clear()
 
@@ -257,7 +257,7 @@ async def do_delete(callback: CallbackQuery, state: FSMContext) -> None:
     await api.delete_item(item_id)
     await callback.message.edit_text(
         rtl("✅ حذف شد."),
-        reply_markup=get_back_keyboard("menu:list")
+        reply_markup=get_main_menu_keyboard()
     )
     await state.clear()
 
@@ -268,7 +268,7 @@ async def cancel_delete(callback: CallbackQuery, state: FSMContext) -> None:
     item_id = callback.data.split(":")[-1]
     await callback.message.edit_text(
         rtl("❌ لغو شد."),
-        reply_markup=get_back_keyboard(f"menu:item:{item_id}")
+        reply_markup=get_main_menu_keyboard()
     )
     await state.clear()
 
@@ -358,7 +358,7 @@ async def confirm_add_item(callback: CallbackQuery, state: FSMContext) -> None:
     )
     await callback.message.edit_text(
         rtl("✅ اضافه شد."),
-        reply_markup=get_back_keyboard("menu:list")
+        reply_markup=get_main_menu_keyboard()
     )
     await state.clear()
 
@@ -470,13 +470,13 @@ async def confirm_pricing_save(callback: CallbackQuery, state: FSMContext) -> No
     try:
         await hamgit_pricing.update_pricing(pricing)
         await callback.message.edit_text(
-            "✅ قیمت‌ها آپدیت و به GitLab پوش شد. Darkube در حال بیلد است...",
-            reply_markup=get_back_keyboard("menu:pricing")
+            rtl("✅ قیمت‌ها آپدیت و به GitLab پوش شد. Darkube در حال بیلد است..."),
+            reply_markup=get_main_menu_keyboard()
         )
     except Exception as e:
         await callback.message.edit_text(
-            f"❌ خطا در آپدیت: {e}",
-            reply_markup=get_back_keyboard("menu:pricing")
+            rtl(f"❌ خطا در آپدیت: {e}"),
+            reply_markup=get_main_menu_keyboard()
         )
     await state.clear()
 
@@ -487,8 +487,8 @@ async def cancel_pricing_save(callback: CallbackQuery, state: FSMContext) -> Non
     data = await state.get_data()
     item_name = data.get("editing_pricing_item")
     await callback.message.edit_text(
-        "لغو شد.",
-        reply_markup=get_back_keyboard(f"menu:pricing:edit:{item_name}")
+        rtl("❌ لغو شد."),
+        reply_markup=get_main_menu_keyboard()
     )
     await state.clear()
 
