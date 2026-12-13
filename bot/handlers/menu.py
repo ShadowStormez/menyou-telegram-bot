@@ -538,49 +538,39 @@ async def show_gallery(callback: CallbackQuery, state: FSMContext) -> None:
     await state.set_state(MenuStates.browsing_gallery)
 
 
-@router.callback_query(F.data.startswith("menu:gallery:"))
-async def show_gallery_for_item(callback: CallbackQuery, state: FSMContext) -> None:
-    """Open gallery with for_item set (from photo management)"""
-    await callback.answer()
-    item_id = callback.data.split(":")[-1]
-    images = get_gallery_images()
-    await state.update_data(gallery_images=images, gallery_for_item=item_id)
-    await callback.message.edit_text(
-        rtl(f"🖼 آرشیو عکسا ({len(images)} عکس):"),
-        reply_markup=get_gallery_keyboard(images, page=0, for_item=item_id)
-    )
-    await state.set_state(MenuStates.browsing_gallery)
-
-
-@router.callback_query(F.data.startswith("menu:gallery:page:"))
-async def gallery_page(callback: CallbackQuery, state: FSMContext) -> None:
-    await callback.answer()
-    parts = callback.data.split(":")
-    page = int(parts[3])
-    for_item = parts[4] if len(parts) > 4 else None
-    data = await state.get_data()
-    images = data.get("gallery_images", get_gallery_images())
-    await state.update_data(gallery_for_item=for_item)
-    await callback.message.edit_text(
-        rtl(f"🖼 آرشیو عکسا ({len(images)} عکس):"),
-        reply_markup=get_gallery_keyboard(images, page=page, for_item=for_item)
-    )
-
-
 @router.callback_query(F.data.startswith("menu:gallery:view:"))
 async def view_gallery_image(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
     filename = callback.data.split(":", 3)[-1]
     filepath = os.path.join(GALLERY_PATH, filename)
     if os.path.exists(filepath):
-        data = await state.get_data()
-        for_item = data.get("gallery_for_item")
-        # Edit the gallery message to show the photo
         media = InputMediaPhoto(media=FSInputFile(filepath), caption=filename)
         await callback.message.edit_media(
             media=media,
             reply_markup=get_back_keyboard("menu:gallery_back")
         )
+
+
+@router.callback_query(F.data.startswith("menu:gallery:select:"))
+async def select_gallery_image(callback: CallbackQuery, state: FSMContext) -> None:
+    await callback.answer()
+    filename = callback.data.split(":", 3)[-1]
+    filepath = os.path.join(GALLERY_PATH, filename)
+    data = await state.get_data()
+    item = data.get("gallery_item")
+    item_id = data.get("gallery_for_item")
+    
+    if not os.path.exists(filepath) or not item:
+        await callback.answer(rtl("❌ خطا: عکس یا آیتم یافت نشد"), show_alert=True)
+        return
+    
+    await state.update_data(selected_image=filename, selected_image_path=filepath)
+    media = InputMediaPhoto(media=FSInputFile(filepath), caption=rtl(f"عکس: {filename}\nبرای: {item['name']}\n\nتایید؟"))
+    await callback.message.edit_media(
+        media=media,
+        reply_markup=get_confirm_keyboard("upload_image", item_id)
+    )
+    await state.set_state(MenuStates.confirming_image_upload)
 
 
 @router.callback_query(F.data == "menu:gallery_back")
@@ -600,6 +590,24 @@ async def gallery_back(callback: CallbackQuery, state: FSMContext) -> None:
         reply_markup=get_gallery_keyboard(images, page=0, for_item=for_item)
     )
     await state.set_state(MenuStates.browsing_gallery)
+
+
+@router.callback_query(F.data.startswith("menu:gallery:page:"))
+async def gallery_page(callback: CallbackQuery, state: FSMContext) -> None:
+    await callback.answer()
+    parts = callback.data.split(":")
+    page = int(parts[3])
+    for_item = parts[4] if len(parts) > 4 else None
+    data = await state.get_data()
+    images = data.get("gallery_images", get_gallery_images())
+    await state.update_data(gallery_for_item=for_item)
+    await callback.message.edit_text(
+        rtl(f"🖼 آرشیو عکسا ({len(images)} عکس):"),
+        reply_markup=get_gallery_keyboard(images, page=page, for_item=for_item)
+    )
+
+
+
 
 
 @router.callback_query(F.data == "menu:gallery")
@@ -637,7 +645,7 @@ async def delete_photo(callback: CallbackQuery, state: FSMContext) -> None:
     item = await api.get_item(item_id)
     await callback.message.edit_text(
         rtl("✅ عکس حذف شد."),
-        reply_markup=get_photo_management_keyboard(item_id, has_photo=False)
+        reply_markup=get_main_menu_keyboard()
     )
 
 
@@ -685,12 +693,12 @@ async def confirm_upload_image(callback: CallbackQuery, state: FSMContext) -> No
         
         await callback.message.edit_caption(
             caption=rtl("✅ عکس آپلود و ست شد."),
-            reply_markup=get_photo_management_keyboard(item_id, has_photo=True)
+            reply_markup=get_main_menu_keyboard()
         )
     except Exception as e:
         await callback.message.edit_caption(
             caption=rtl(f"❌ خطا: {e}"),
-            reply_markup=get_photo_management_keyboard(item_id, has_photo=True)
+            reply_markup=get_main_menu_keyboard()
         )
     await state.clear()
 
@@ -698,10 +706,24 @@ async def confirm_upload_image(callback: CallbackQuery, state: FSMContext) -> No
 @router.callback_query(F.data.startswith("menu:cancel:upload_image:"))
 async def cancel_upload_image(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
-    data = await state.get_data()
-    item_id = data.get("gallery_for_item")
     await callback.message.edit_caption(
         caption=rtl("❌ لغو شد."),
-        reply_markup=get_photo_management_keyboard(item_id, has_photo=True)
+        reply_markup=get_main_menu_keyboard()
     )
     await state.clear()
+
+
+@router.callback_query(F.data.startswith("menu:gallery:"))
+async def show_gallery_for_item(callback: CallbackQuery, state: FSMContext) -> None:
+    """Open gallery with for_item set (from photo management) - generic catch-all"""
+    await callback.answer()
+    item_id = callback.data.split(":")[-1]
+    images = get_gallery_images()
+    item = await api.get_item(item_id)
+    await state.update_data(gallery_images=images, gallery_for_item=item_id, gallery_item=item)
+    await callback.message.edit_text(
+        rtl(f"🖼 آرشیو عکسا ({len(images)} عکس):"),
+        reply_markup=get_gallery_keyboard(images, page=0, for_item=item_id)
+    )
+    await state.set_state(MenuStates.browsing_gallery)
+
