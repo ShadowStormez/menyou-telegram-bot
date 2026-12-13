@@ -206,10 +206,10 @@ async def process_field_edit(message: Message, state: FSMContext) -> None:
     )
 
 
-@router.callback_query(F.data.startswith("menu:cf:"))
+@router.callback_query(F.data.startswith("menu:cef:"))
 async def confirm_edit(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
-    # Format: menu:cf:{short_action}:{item_id}
+    # Format: menu:cef:{short_action}:{item_id}
     parts = callback.data.split(":")
     if len(parts) < 4:
         await callback.message.edit_text(rtl("❌ خطا: فرمت callback نادرست"))
@@ -248,7 +248,7 @@ async def confirm_edit(callback: CallbackQuery, state: FSMContext) -> None:
     await state.clear()
 
 
-@router.callback_query(F.data.startswith("menu:cn:"))
+@router.callback_query(F.data.startswith("menu:cnf:"))
 async def cancel_edit(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
     parts = callback.data.split(":")

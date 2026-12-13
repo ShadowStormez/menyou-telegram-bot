@@ -75,6 +75,10 @@ FIELD_ALIASES = {
     "price_100": "p100",
 }
 
+# Prefix constants to avoid conflicts
+CONFIRM_EDIT_PREFIX = "menu:cef:"  # confirm edit field
+CANCEL_EDIT_PREFIX = "menu:cnf:"   # cancel edit field
+
 
 def get_edit_field_keyboard(item: dict) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
@@ -102,7 +106,7 @@ def get_confirm_keyboard(action: str, item_id: str) -> InlineKeyboardMarkup:
         if action == "pricing_save":
             yes_prefix = "menu:confirm:pricing_save:"
             no_prefix = "menu:cancel:pricing_save:"
-            # For pricing_save, item_id is the item_name, don't add trailing colon
+            # For pricing_save, item_id is actually the item_name, don't add trailing colon
             yes_data = f"{yes_prefix}{item_id}"
             no_data = f"{no_prefix}{item_id}"
         else:
@@ -111,12 +115,10 @@ def get_confirm_keyboard(action: str, item_id: str) -> InlineKeyboardMarkup:
             yes_data = f"{yes_prefix}{item_id}"
             no_data = f"{no_prefix}{item_id}"
     else:
-        # Use short prefix for edit actions
+        # Use short prefix for edit actions (cef = confirm edit field, cnf = cancel edit field)
         short_action = FIELD_ALIASES.get(action, action[:10])
-        yes_prefix = f"menu:cf:{short_action}:"
-        no_prefix = f"menu:cn:{short_action}:"
-        yes_data = f"{yes_prefix}{item_id}"
-        no_data = f"{no_prefix}{item_id}"
+        yes_data = f"menu:cef:{short_action}:{item_id}"
+        no_data = f"menu:cnf:{short_action}:{item_id}"
     
     builder = InlineKeyboardBuilder()
     builder.row(
