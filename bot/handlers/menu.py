@@ -17,6 +17,7 @@ from bot.keyboards.menu import (
     get_edit_field_keyboard,
     get_confirm_keyboard,
     get_back_keyboard,
+    get_photo_management_keyboard,
 )
 
 router = Router(name="menu")
@@ -531,8 +532,22 @@ async def show_gallery(callback: CallbackQuery, state: FSMContext) -> None:
     images = get_gallery_images()
     await state.update_data(gallery_images=images, gallery_for_item=None)
     await callback.message.edit_text(
-        f"آرشیو عکسا ({len(images)} عکس):",
+        rtl(f"🖼 آرشیو عکسا ({len(images)} عکس):"),
         reply_markup=get_gallery_keyboard(images, page=0)
+    )
+    await state.set_state(MenuStates.browsing_gallery)
+
+
+@router.callback_query(F.data.startswith("menu:gallery:"))
+async def show_gallery_for_item(callback: CallbackQuery, state: FSMContext) -> None:
+    """Open gallery with for_item set (from photo management)"""
+    await callback.answer()
+    item_id = callback.data.split(":")[-1]
+    images = get_gallery_images()
+    await state.update_data(gallery_images=images, gallery_for_item=item_id)
+    await callback.message.edit_text(
+        rtl(f"🖼 آرشیو عکسا ({len(images)} عکس):"),
+        reply_markup=get_gallery_keyboard(images, page=0, for_item=item_id)
     )
     await state.set_state(MenuStates.browsing_gallery)
 
@@ -560,10 +575,10 @@ async def view_gallery_image(callback: CallbackQuery, state: FSMContext) -> None
     if os.path.exists(filepath):
         data = await state.get_data()
         for_item = data.get("gallery_for_item")
-        # Send new photo message with back button to gallery
-        await callback.message.answer_photo(
-            FSInputFile(filepath),
-            caption=filename,
+        # Edit the gallery message to show the photo
+        media = InputMediaPhoto(media=FSInputFile(filepath), caption=filename)
+        await callback.message.edit_media(
+            media=media,
             reply_markup=get_back_keyboard("menu:gallery_back")
         )
 
@@ -575,16 +590,15 @@ async def gallery_back(callback: CallbackQuery, state: FSMContext) -> None:
     for_item = data.get("gallery_for_item")
     images = get_gallery_images()
     await state.update_data(gallery_images=images, gallery_for_item=for_item)
-    if for_item:
-        await callback.message.edit_text(
-            rtl(f"🖼 آرشیو عکسا ({len(images)} عکس):"),
-            reply_markup=get_gallery_keyboard(images, page=0, for_item=for_item)
-        )
-    else:
-        await callback.message.edit_text(
-            rtl(f"🖼 آرشیو عکسا ({len(images)} عکس):"),
-            reply_markup=get_gallery_keyboard(images, page=0)
-        )
+    # Delete the photo message and send new gallery text
+    try:
+        await callback.message.delete()
+    except Exception:
+        pass
+    await callback.message.answer(
+        rtl(f"🖼 آرشیو عکسا ({len(images)} عکس):"),
+        reply_markup=get_gallery_keyboard(images, page=0, for_item=for_item)
+    )
     await state.set_state(MenuStates.browsing_gallery)
 
 
@@ -606,10 +620,13 @@ async def select_photo_for_item(callback: CallbackQuery, state: FSMContext) -> N
     item_id = callback.data.split(":")[-1]
     item = await api.get_item(item_id)
     has_photo = bool(item.get("logoIds") and item["logoIds"][0])
-    await callback.message.edit_text(
-        rtl(f"🖼 مدیریت عکس «{item['name']}»:"),
-        reply_markup=get_photo_management_keyboard(item_id, has_photo)
-    )
+    try:
+        await callback.message.edit_text(
+            rtl(f"🖼 مدیریت عکس «{item['name']}»:"),
+            reply_markup=get_photo_management_keyboard(item_id, has_photo)
+        )
+    except Exception:
+        pass  # Message not modified, ignore
 
 
 @router.callback_query(F.data.startswith("menu:delete_photo:"))
